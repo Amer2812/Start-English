@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2B9AF3" />
+  <meta name="description" content="نجوم الإنجليزية — تطبيق تعليمي تفاعلي (PWA) للأطفال من عمر 6 إلى 9 سنوات لتعلّم الإنجليزية بالصوت والإملاء وبناء الجمل والمسابقات." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="نجوم الإنجليزية" />
+
+  <title>نجوم الإنجليزية | Star English</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- Kid-friendly Arabic (Cairo) & English (Fredoka) fonts with graceful offline fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Confetti celebration canvas -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- PWA Install Banner (Android Chrome beforeinstallprompt) -->
+  <div id="install-banner" class="install-banner hidden" role="region" aria-label="تثبيت التطبيق">
+    <div class="install-banner-info">
+      <img src="./icons/icon-192.png" alt="أيقونة نجوم الإنجليزية" class="install-icon" />
+      <div>
+        <strong>ثبّت نجوم الإنجليزية على جهازك!</strong>
+        <span>يعمل مثل التطبيق الأصلي وبدون إنترنت</span>
+      </div>
+    </div>
+    <div class="install-banner-actions">
+      <button id="btn-install-app" class="btn btn-sky btn-sm" type="button">تثبيت 📲</button>
+      <button id="btn-dismiss-install" class="btn-icon-plain" type="button" aria-label="إغلاق">✕</button>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header (shown when logged into a child profile) -->
+  <header id="app-header" class="app-header hidden">
+    <div class="header-inner">
+      <button id="btn-switch-profile" class="profile-chip" type="button" title="تبديل الطفل">
+        <span id="header-avatar" class="profile-chip-avatar">🦁</span>
+        <span class="profile-chip-meta">
+          <strong id="header-name">بطل</strong>
+          <small id="header-level">المستوى 1</small>
+        </span>
+      </button>
+
+      <div class="header-controls">
+        <div class="star-pill" title="مجموع النجوم">
+          <span class="star-icon">⭐</span>
+          <span id="header-stars" class="en-text">0</span>
+        </div>
+
+        <button id="btn-speed-cycle" class="ctrl-pill" type="button" title="سرعة النطق">
+          <span id="speed-emoji">🐢</span>
+          <span id="speed-label" class="en-text">0.6x</span>
+        </button>
+
+        <button id="btn-sound-toggle" class="ctrl-btn" type="button" aria-label="تبديل الصوت" title="الصوت">
+          🔊
+        </button>
+
+        <button id="btn-open-parent" class="ctrl-btn ctrl-btn-parent" type="button" aria-label="لوحة ولي الأمر" title="لوحة ولي الأمر">
+          👨‍👩‍👧
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="app-main">
+    <!-- ==================== VIEW 1: PROFILES & WELCOME ==================== -->
+    <section id="view-profiles" class="view active" aria-labelledby="welcome-heading">
+      <div class="welcome-hero">
+        <img src="./icons/icon-192.png" alt="شعار نجوم الإنجليزية" class="welcome-logo" />
+        <h1 id="welcome-heading" class="welcome-title">نجوم الإنجليزية</h1>
+        <p class="welcome-sub en-text" dir="ltr" lang="en">Star English • Learn, Spell &amp; Play!</p>
+        <p class="welcome-desc">مغامرة ممتعة لتعلّم الإنجليزية للأطفال من <strong>6 إلى 9 سنوات</strong> بالصوت والإملاء والجمل والمسابقات</p>
+      </div>
+
+      <div id="profiles-list-wrap" class="profiles-list-wrap hidden">
+        <h2 class="section-label">اختر بطلك للبدء 👇</h2>
+        <div id="profiles-grid" class="profiles-grid"></div>
+      </div>
+
+      <div class="profiles-actions">
+        <button id="btn-show-create-profile" class="btn btn-gold btn-lg" type="button">
+          <span>✨ إضافة طفل جديد</span>
+        </button>
+      </div>
+
+      <!-- Create Profile Form Card -->
+      <form id="create-profile-form" class="card form-card hidden" novalidate>
+        <div class="form-card-header">
+          <h2 id="profile-form-title">إنشاء ملف طفل جديد 🌟</h2>
+          <button id="btn-cancel-profile" class="btn-icon-plain" type="button" aria-label="إلغاء">✕</button>
+        </div>
+
+        <div class="form-group">
+          <label for="input-child-name">اسم الطفل</label>
+          <input id="input-child-name" type="text" maxlength="24" placeholder="مثال: سارة أو عمر" autocomplete="off" required />
+        </div>
+
+        <div class="form-group">
+          <label>اختر شخصيتك المفضّلة</label>
+          <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="اختيار الشخصية"></div>
+        </div>
+
+        <div class="form-group">
+          <label>اختر الفئة العمرية والمستوى الدراسي</label>
+          <div id="age-level-picker" class="age-level-picker" role="radiogroup" aria-label="اختيار المستوى العمري"></div>
+        </div>
+
+        <button type="submit" class="btn btn-green btn-lg btn-block">
+          ابدأ المغامرة الآن! 🚀
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== VIEW 2: HOME HUB ==================== -->
+    <section id="view-home" class="view hidden" aria-label="الشاشة الرئيسية">
+      <!-- Quick Star Challenge Hero -->
+      <div class="hero-banner">
+        <div class="hero-banner-text">
+          <span id="home-greeting-badge" class="hero-tag">أهلاً يا بطل! 🌟</span>
+          <h2 class="hero-heading">مستعد لتحدّي النجوم اليوم؟</h2>
+          <p id="home-level-hint" class="hero-sub">جولة ممتعة من 10 أسئلة متنوعة لجمع النجوم!</p>
+          <div class="hero-actions">
+            <button id="btn-quick-challenge" class="btn btn-gold btn-md" type="button">
+              🏆 ابدأ تحدّي النجوم
+            </button>
+            <button id="btn-daily-review" class="btn btn-white-outline btn-md" type="button">
+              📚 راجع كلمات مستواك
+            </button>
+          </div>
+        </div>
+        <div class="hero-stats-box">
+          <div class="mini-stat">
+            <span class="mini-stat-num en-text" id="home-mastered-count">0</span>
+            <span class="mini-stat-lbl">كلمة متقنة</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-num en-text" id="home-best-streak">0</span>
+            <span class="mini-stat-lbl">أفضل سلسلة 🔥</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Age Level Quick Switcher -->
+      <div class="level-strip-wrap">
+        <div class="level-strip-head">
+          <span class="level-strip-title">مستوى اللعب الحالي:</span>
+          <span id="active-level-desc" class="level-strip-desc"></span>
+        </div>
+        <div id="home-level-tabs" class="segmented-tabs" role="tablist" aria-label="مستويات الصعوبة"></div>
+      </div>
+
+      <!-- 8 Core Categories -->
+      <div class="section-header-row">
+        <h2 class="section-heading">اختر فئة للتعلّم 🎯</h2>
+        <span id="total-words-badge" class="count-badge">144 كلمة</span>
+      </div>
+      <div id="categories-grid" class="categories-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: CATEGORY STUDIO ==================== -->
+    <section id="view-category" class="view hidden" aria-label="تفاصيل الفئة">
+      <div class="view-nav-row">
+        <button id="btn-cat-back" class="btn btn-neutral btn-sm" type="button">→ العودة للفئات</button>
+        <span id="cat-progress-pill" class="count-badge">0 / 18 متقنة</span>
+      </div>
+
+      <div id="cat-hero" class="cat-hero">
+        <div id="cat-hero-icon" class="cat-hero-icon">🎨</div>
+        <div class="cat-hero-info">
+          <h2 id="cat-hero-title-ar">الألوان والأشكال</h2>
+          <p id="cat-hero-title-en" class="en-text" dir="ltr" lang="en">Colors &amp; Shapes</p>
+        </div>
+      </div>
+
+      <!-- 3 Levels inside Category -->
+      <div id="cat-level-tabs" class="segmented-tabs" role="tablist" aria-label="مستوى الفئة"></div>
+
+      <!-- Game & Study Modes -->
+      <h3 class="section-subheading">اختر نشاطك الآن 🎮</h3>
+      <div class="modes-grid">
+        <button class="mode-card mode-learn" data-mode="flashcards" type="button">
+          <span class="mode-icon">📚</span>
+          <span class="mode-body">
+            <strong>تعلّم البطاقات والنطق</strong>
+            <small>المعنى، الصوت البطيء، والجملة</small>
+          </span>
+        </button>
+
+        <button class="mode-card mode-listen" data-mode="listening" type="button">
+          <span class="mode-icon">👂</span>
+          <span class="mode-body">
+            <strong>اسمع واختر</strong>
+            <small>استمع للكلمة واختر الصورة الصحيحة</small>
+          </span>
+        </button>
+
+        <button class="mode-card mode-spell" data-mode="spelling" type="button">
+          <span class="mode-icon">🔤</span>
+          <span class="mode-body">
+            <strong>رتّب الحروف والإملاء</strong>
+            <small>تهجئة الحروف وإكمال الناقص</small>
+          </span>
+        </button>
+
+        <button class="mode-card mode-sentence" data-mode="sentence" type="button">
+          <span class="mode-icon">🧩</span>
+          <span class="mode-body">
+            <strong>اصنع جملة</strong>
+            <small>رتّب الكلمات واسمع الجملة كاملة</small>
+          </span>
+        </button>
+
+        <button class="mode-card mode-challenge mode-wide" data-mode="challenge" type="button">
+          <span class="mode-icon">🏆</span>
+          <span class="mode-body">
+            <strong>تحدّي النجوم (مسابقة 10 أسئلة)</strong>
+            <small>أسئلة متنوعة + سلسلة إجابات 🔥 + نجوم ومكافآت</small>
+          </span>
+          <span id="cat-challenge-stars" class="mode-stars">☆☆☆</span>
+        </button>
+      </div>
+
+      <!-- Word Preview List for this Level -->
+      <div class="word-preview-section">
+        <h3 class="section-subheading">كلمات هذا المستوى (اضغط للاستماع 🔊)</h3>
+        <div id="cat-words-strip" class="word-chips-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: FLASHCARDS (LEARN) ==================== -->
+    <section id="view-flashcards" class="view hidden" aria-label="بطاقات التعلّم">
+      <div class="view-nav-row">
+        <button id="btn-fc-back" class="btn btn-neutral btn-sm" type="button">→ رجوع</button>
+        <span id="fc-counter" class="count-badge en-text">1 / 6</span>
+      </div>
+
+      <div class="flashcard-stage">
+        <article class="flashcard" id="flashcard-card">
+          <div class="fc-top-badges">
+            <span id="fc-level-badge" class="mini-pill">المستوى 1</span>
+            <span id="fc-mastered-badge" class="mini-pill pill-green hidden">✅ متقنة</span>
+          </div>
+
+          <button id="fc-emoji-btn" class="fc-emoji-btn" type="button" title="اضغط للاستماع">
+            <span id="fc-emoji" class="fc-emoji">🐱</span>
+          </button>
+
+          <div id="fc-word-letters" class="fc-word-letters en-text" dir="ltr" lang="en" aria-label="حروف الكلمة"></div>
+          <p class="fc-tap-tip">اضغط على أي حرف لسماع صوته 👆</p>
+
+          <div id="fc-ar" class="fc-ar">قطة</div>
+
+          <div class="fc-audio-row">
+            <button id="btn-fc-speak" class="btn btn-sky btn-md" type="button">🔊 استمع للكلمة</button>
+            <button id="btn-fc-slow" class="btn btn-amber btn-md" type="button">🐢 نطق بطيء</button>
+          </div>
+
+          <div class="fc-sentence-box">
+            <div class="fc-sentence-head">
+              <span id="fc-sent-emoji" class="fc-sent-emoji">🐱💨</span>
+              <span class="fc-sent-label">مثال في جملة:</span>
+            </div>
+            <p id="fc-sent-en" class="fc-sent-en en-text" dir="ltr" lang="en">The cat runs.</p>
+            <p id="fc-sent-ar" class="fc-sent-ar">القطة تجري.</p>
+            <button id="btn-fc-speak-sent" class="btn btn-teal btn-sm" type="button">🗣️ استمع للجملة كاملة</button>
+          </div>
+        </article>
+
+        <div class="fc-nav-row">
+          <button id="btn-fc-prev" class="btn btn-neutral btn-md" type="button">→ السابق</button>
+          <button id="btn-fc-next" class="btn btn-green btn-md" type="button">التالي ←</button>
+        </div>
+
+        <div class="fc-quick-play">
+          <button id="btn-fc-go-play" class="btn btn-gold btn-md btn-block" type="button">
+            🎮 اختبر نفسك في هذه الكلمات!
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: GAME ARENA ==================== -->
+    <section id="view-game" class="view hidden" aria-label="ساحة اللعب">
+      <div class="game-top-bar">
+        <button id="btn-game-exit" class="btn btn-neutral btn-sm" type="button">✕ خروج</button>
+
+        <div class="game-progress-wrap">
+          <div class="game-progress-track">
+            <div id="game-progress-fill" class="game-progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="game-progress-text" class="game-progress-text en-text">1 / 6</span>
+        </div>
+
+        <div id="game-streak-pill" class="streak-pill" title="سلسلة الإجابات الصحيحة">
+          🔥 <span id="game-streak-num" class="en-text">0</span>
+        </div>
+      </div>
+
+      <!-- Optional Timer Bar (auto-on in Level 3 Challenge, optional toggle in Listening/Challenge) -->
+      <div id="game-timer-row" class="game-timer-row hidden">
+        <span class="timer-icon">⏱️</span>
+        <div class="timer-track">
+          <div id="game-timer-fill" class="timer-fill" style="width: 100%"></div>
+        </div>
+        <span id="game-timer-sec" class="timer-sec en-text">15s</span>
+      </div>
+
+      <!-- Mode Sub-controls (e.g., Timer toggle or Spell mode switcher) -->
+      <div id="game-subbar" class="game-subbar hidden"></div>
+
+      <!-- Main Game Stage (dynamically rendered per question) -->
+      <div id="game-stage" class="game-stage"></div>
+
+      <!-- Feedback Banner -->
+      <div id="game-feedback" class="game-feedback hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- ==================== VIEW 6: RESULTS CELEBRATION ==================== -->
+    <section id="view-result" class="view hidden" aria-label="نتيجة الجولة">
+      <div class="result-card">
+        <div id="result-stars" class="result-stars" aria-label="النجوم المكتسبة">⭐⭐⭐</div>
+        <h2 id="result-title" class="result-title">أحسنت يا بطل! 🎉</h2>
+        <p id="result-subtitle" class="result-subtitle">أداء رائع جداً اليوم!</p>
+
+        <div class="result-metrics">
+          <div class="result-metric">
+            <strong id="res-score" class="en-text" dir="ltr">9 / 10</strong>
+            <span>إجابات صحيحة</span>
+          </div>
+          <div class="result-metric">
+            <strong id="res-accuracy" class="en-text" dir="ltr">90%</strong>
+            <span>الدقة</span>
+          </div>
+          <div class="result-metric">
+            <strong id="res-streak" class="en-text" dir="ltr">🔥 5</strong>
+            <span>أفضل سلسلة</span>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-res-replay" class="btn btn-gold btn-lg btn-block" type="button">🔄 العب مرة أخرى</button>
+          <button id="btn-res-back-cat" class="btn btn-sky btn-md btn-block" type="button">🎯 اختيار نشاط آخر</button>
+          <button id="btn-res-home" class="btn btn-neutral btn-md btn-block" type="button">🏠 الصفحة الرئيسية</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 7: PARENT DASHBOARD ==================== -->
+    <section id="view-parent" class="view hidden" aria-label="لوحة ولي الأمر">
+      <div class="view-nav-row">
+        <button id="btn-parent-back" class="btn btn-neutral btn-sm" type="button">→ العودة للتطبيق</button>
+        <span class="count-badge">👨‍👩‍👧 لوحة ولي الأمر</span>
+      </div>
+
+      <!-- Math Protection Gate -->
+      <div id="parent-gate" class="card parent-gate-card">
+        <div class="gate-icon">🔐</div>
+        <h2>منطقة أولياء الأمور</h2>
+        <p>للمتابعة، يرجى حل مسألة الضرب البسيطة التالية:</p>
+        <div id="gate-question" class="gate-question en-text" dir="ltr">7 × 6 = ?</div>
+        <form id="parent-gate-form" class="gate-form">
+          <input id="gate-answer" type="number" inputmode="numeric" placeholder="أدخل الناتج" required />
+          <button type="submit" class="btn btn-sky btn-md">دخول</button>
+        </form>
+        <p id="gate-error" class="form-error hidden">إجابة غير صحيحة، حاول مرة أخرى.</p>
+      </div>
+
+      <!-- Unlocked Parent Dashboard Content -->
+      <div id="parent-content" class="parent-content hidden">
+        <div class="parent-tabs segmented-tabs" role="tablist">
+          <button class="seg-tab active" data-ptab="stats" type="button">📊 التقدم</button>
+          <button class="seg-tab" data-ptab="custom" type="button">➕ كلمات المنهج</button>
+          <button class="seg-tab" data-ptab="profiles" type="button">👧 الأطفال</button>
+        </div>
+
+        <!-- TAB 1: STATS -->
+        <div id="ptab-stats" class="ptab-panel">
+          <div class="card">
+            <div class="parent-child-selector">
+              <label for="parent-child-select">عرض تقرير الطفل:</label>
+              <select id="parent-child-select"></select>
+            </div>
+
+            <div class="parent-kpi-grid">
+              <div class="kpi-box">
+                <strong id="p-kpi-mastered" class="en-text" dir="ltr">0 / 144</strong>
+                <span>كلمات متقنة</span>
+              </div>
+              <div class="kpi-box">
+                <strong id="p-kpi-accuracy" class="en-text" dir="ltr">0%</strong>
+                <span>نسبة الدقة</span>
+              </div>
+              <div class="kpi-box">
+                <strong id="p-kpi-stars" class="en-text" dir="ltr">0</strong>
+                <span>مجموع النجوم ⭐</span>
+              </div>
+              <div class="kpi-box">
+                <strong id="p-kpi-streak" class="en-text" dir="ltr">0</strong>
+                <span>أطول سلسلة 🔥</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>التقدّم حسب الفئات</h3>
+            <div id="parent-cat-bars" class="parent-cat-bars"></div>
+          </div>
+
+          <div class="card">
+            <h3>الكلمات المتقنة مؤخراً ✅</h3>
+            <div id="parent-mastered-list" class="parent-word-tags"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: CUSTOM CURRICULUM WORDS -->
+        <div id="ptab-custom" class="ptab-panel hidden">
+          <form id="custom-word-form" class="card">
+            <h3>إضافة كلمة وجملة من المنهج المدرسي ✏️</h3>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cw-en">الكلمة بالإنجليزية</label>
+                <input id="cw-en" type="text" dir="ltr" placeholder="e.g. cloud" required />
+              </div>
+              <div class="form-group">
+                <label for="cw-ar">المعنى بالعربية</label>
+                <input id="cw-ar" type="text" placeholder="مثال: سحابة" required />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cw-emoji">الرمز / Emoji</label>
+                <input id="cw-emoji" type="text" placeholder="☁️" maxlength="6" value="⭐" />
+              </div>
+              <div class="form-group">
+                <label for="cw-cat">الفئة</label>
+                <select id="cw-cat"></select>
+              </div>
+              <div class="form-group">
+                <label for="cw-level">المستوى</label>
+                <select id="cw-level">
+                  <option value="1">مستوى 1 (6–7 سنوات)</option>
+                  <option value="2">مستوى 2 (8 سنوات)</option>
+                  <option value="3">مستوى 3 (9 سنوات)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="cw-sent-en">جملة إنجليزية بسيطة</label>
+              <input id="cw-sent-en" type="text" dir="ltr" placeholder="e.g. The white cloud is big." />
+            </div>
+            <div class="form-group">
+              <label for="cw-sent-ar">ترجمة الجملة بالعربية</label>
+              <input id="cw-sent-ar" type="text" placeholder="مثال: السحابة البيضاء كبيرة." />
+            </div>
+
+            <div class="form-actions-row">
+              <button type="button" id="btn-cw-preview-audio" class="btn btn-amber btn-sm">🔊 تجربة النطق</button>
+              <button type="submit" class="btn btn-green btn-md">➕ حفظ الكلمة في البنك</button>
+            </div>
+          </form>
+
+          <div class="card">
+            <div class="card-head-between">
+              <h3>الكلمات المضافة (<span id="custom-words-count" class="en-text">0</span>)</h3>
+              <div class="json-tools">
+                <button id="btn-export-json" class="btn btn-neutral btn-sm" type="button">⬇️ تصدير JSON</button>
+                <label class="btn btn-neutral btn-sm file-upload-btn">
+                  ⬆️ استيراد JSON
+                  <input id="input-import-json" type="file" accept="application/json,.json" hidden />
+                </label>
+              </div>
+            </div>
+            <div id="custom-words-list" class="custom-words-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: MANAGE PROFILES -->
+        <div id="ptab-profiles" class="ptab-panel hidden">
+          <div class="card">
+            <h3>ملفات الأطفال المسجّلة</h3>
+            <div id="parent-profiles-list" class="parent-profiles-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Scripts (all relative paths for GitHub Pages compatibility) -->
+  <script src="./js/audio.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
